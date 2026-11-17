@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Manage native GitHub Actions runners as systemd *user* units (no root/sudo needed).
-# Each runner N lives in $RUNNER_BASE_DIR/runner-N and runs as github-runner@N.service.
+# Each runner N lives in $RUNNER_BASE_DIR/runner-N and runs as github-runner-<REPO>@N.service,
+# so checkouts targeting different repos/orgs get separate units.
 #
 #   ./runners.sh scale <N>     ensure exactly N runners (creates/removes as needed)
 #   ./runners.sh status        show unit status
@@ -14,9 +15,7 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${ENV_FILE:-${ROOT}/.env}"
-UNIT="github-runner"
 UNIT_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
-UNIT_FILE="${UNIT_DIR}/${UNIT}@.service"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -46,6 +45,11 @@ set -a
 source "$ENV_FILE"
 set +a
 
+[[ -n "${REPO:-}" && "$REPO" != "<owner>/<repo>" ]] || die "REPO is not set in ${ENV_FILE}"
+# owner/repo -> owner-repo; anything outside systemd's unit-name charset becomes '-'.
+UNIT="github-runner-$(tr -c 'A-Za-z0-9_.\n-' '-' <<<"${REPO,,}")"
+UNIT_FILE="${UNIT_DIR}/${UNIT}@.service"
+
 BASE_DIR="${RUNNER_BASE_DIR:-${ROOT}/runners}"
 [[ "$BASE_DIR" == /* ]] || BASE_DIR="${ROOT}/${BASE_DIR}"
 
@@ -71,7 +75,7 @@ install_unit() {
   mkdir -p "$UNIT_DIR"
   cat >"$UNIT_FILE" <<EOF
 [Unit]
-Description=GitHub Actions runner %i
+Description=GitHub Actions runner %i (${REPO})
 # User managers can't order on system network-online.target; start.sh retries via Restart=.
 
 [Service]
@@ -149,5 +153,5 @@ case "${1:-}" in
   logs) cmd_logs "${2:-}" ;;
   restart) cmd_restart ;;
   down) cmd_down ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -5,14 +5,14 @@ Run multiple self-hosted GitHub Actions runners natively on one Linux machine. E
 ```
 runners/
 ├── .cache/            # downloaded runner tarball, shared by all runners
-├── runner-1/          # github-runner@1.service
-├── runner-2/          # github-runner@2.service
+├── runner-1/          # github-runner-<repo>@1.service
+├── runner-2/          # github-runner-<repo>@2.service
 └── ...
 ```
 
 ## How it works
 
-- `runners.sh` installs a systemd user template unit, `~/.config/systemd/user/github-runner@.service`, and starts one instance per runner under your own user manager (`systemctl --user`).
+- `runners.sh` installs a systemd user template unit, `~/.config/systemd/user/github-runner-<repo>@.service`, and starts one instance per runner under your own user manager (`systemctl --user`). `<repo>` is `REPO` lowercased with `/` replaced by `-` (e.g. `my-org/my-repo` → `github-runner-my-org-my-repo`), so separate checkouts for different repos or orgs get separate units and don't interfere.
 - Each instance runs `start.sh`, which:
   1. installs the latest runner release into `runners/runner-N/` if the version there is missing or outdated, verifying the SHA256 checksum,
   2. gets a fresh registration token from the GitHub API using `ACCESS_TOKEN`,
@@ -86,7 +86,9 @@ See [`.env.example`](.env.example) for all options: `LABELS`, `RUNNER_GROUP`, `E
 ./runners.sh scale 4
 ```
 
-This writes `~/.config/systemd/user/github-runner@.service` and enables and starts `github-runner@1` through `github-runner@4` with `systemctl --user`.
+This writes `~/.config/systemd/user/github-runner-<repo>@.service` and enables and starts `github-runner-<repo>@1` through `github-runner-<repo>@4` with `systemctl --user`.
+
+To run runners for another repo, clone this project into a second directory with its own `.env`. Two checkouts with the same `REPO` would share unit names and must not both be used.
 
 It also tries `loginctl enable-linger $USER`. Without lingering, systemd kills your user services when your last session ends and won't start them at boot. Most distros let a user enable it for themselves from a local session, but over SSH polkit may require an admin. If you see a lingering warning, ask an admin to run once:
 

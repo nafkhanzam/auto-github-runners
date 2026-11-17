@@ -2,7 +2,7 @@
 # Runs one GitHub Actions runner in $RUNNER_DIR (registers fresh, runs, cleans up).
 #   start.sh          register + run (foreground; SIGTERM stops gracefully)
 #   start.sh remove   deregister the runner in $RUNNER_DIR
-# Invoked by the github-runner@.service systemd units (see runners.sh).
+# Invoked by the github-runner-<repo>@.service systemd units (see runners.sh).
 set -Eeuo pipefail
 
 : "${REPO:?REPO env var required (<owner>/<repo> or <org>)}"
