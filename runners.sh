@@ -84,6 +84,9 @@ EnvironmentFile=${ENV_FILE}
 Environment=RUNNER_ID=%i
 Environment=RUNNER_DIR=${BASE_DIR}/runner-%i
 Environment=RUNNER_CACHE_DIR=${BASE_DIR}/.cache
+# One pnpm store for all runners. pnpm/action-setup otherwise puts it inside its
+# dest dir, which it wipes on every job. A value in the env file overrides this.
+Environment=pnpm_config_store_dir=%h/.local/share/pnpm/store
 ExecStart=${ROOT}/start.sh
 Restart=always
 RestartSec=5
